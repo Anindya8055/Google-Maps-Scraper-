@@ -1,0 +1,133 @@
+// LeadMap — datasource defaults to SQLite so the tool runs locally with zero setup.
+// To move to Postgres/Supabase: set provider = "postgresql" and point DATABASE_URL at it.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Search {
+  id          String   @id @default(cuid())
+  query       String
+  location    String?
+  resultCount Int
+
+  // async job state
+  status      String   @default("queued") // queued | scraping | enriching | done | failed
+  step        String? // human-readable live status line
+  progress    Int      @default(0) // 0-100
+  error       String?
+
+  enrichConfig String? // JSON blob of which enrichment steps were enabled
+  apifyRunId   String?
+  costEstimate Float    @default(0)
+
+  // scheduled re-scrape
+  autoRescan     Boolean   @default(false)
+  rescanDays     Int       @default(30)
+  lastRescanAt   DateTime?
+
+  createdAt   DateTime @default(now())
+  finishedAt  DateTime?
+  leads       Lead[]
+
+  @@index([createdAt])
+}
+
+model Lead {
+  id       String @id @default(cuid())
+  searchId String
+  placeId  String @unique
+
+  name        String
+  category    String?
+  address     String?
+  city        String?
+  phone       String?
+  website     String?
+  email       String?
+  mapsUrl     String?
+  lat         Float?
+  lng         Float?
+  rating      Float?
+  reviewCount Int?
+
+  // enrichment signals
+  domainRating   Float?
+  hasSSL         Boolean?
+  pageSpeed      Int?
+  mobileFriendly Boolean?
+  builder        String? // wix | squarespace | godaddy | shopify | wordpress | null
+  isDIYBuilder   Boolean?
+  hasSocial      Boolean?
+  domainAgeYears Float?
+
+  opportunityScore Int    @default(0)
+  scoreBreakdown   String? // JSON: [{ label, points }]
+
+  // lightweight CRM
+  status       String    @default("new") // new | contacted | replied | won | lost
+  notes        String?
+  tags         String? // comma-separated
+  followUpDate DateTime?
+  outreachDraft String? // AI-generated first-touch email
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  lastEnrichedAt DateTime? // separate from createdAt so a rescrape doesn't reset the enrichment cache window
+  search         Search     @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  activities     Activity[]
+
+  @@index([searchId])
+  @@index([opportunityScore])
+  @@index([status])
+}
+
+// Timestamped history for a lead — notes, status changes, outreach sent, follow-ups set.
+// Replaces relying on the single overwritable Lead.notes field as the only record of touches.
+model Activity {
+  id        String   @id @default(cuid())
+  leadId    String
+  type      String // note | status_change | outreach_sent | followup_set
+  body      String?
+  meta      String? // JSON, e.g. {"from":"new","to":"contacted"}
+  createdAt DateTime @default(now())
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+}
+
+model Setting {
+  key   String @id
+  value String // JSON
+}
+
+model Blacklist {
+  id        String   @id @default(cuid())
+  domain    String   @unique
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
+// Existing clients — excluded from results entirely (not just skipped enrichment like
+// Blacklist) since they're not prospects, they're already won.
+model Client {
+  id        String   @id @default(cuid())
+  domain    String   @unique
+  name      String?
+  notes     String?
+  createdAt DateTime @default(now())
+}
+
+model UsageEvent {
+  id        String   @id @default(cuid())
+  provider  String // apify | ahrefs | pagespeed
+  units     Int      @default(1)
+  cost      Float    @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
