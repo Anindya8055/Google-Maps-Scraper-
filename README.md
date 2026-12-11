@@ -2,6 +2,24 @@
 
 Internal Google Maps lead scraper + weak-SEO finder. No login, single user.
 
+## Screenshots
+
+**Search a business type and city**
+
+![Search a business type and city](docs/screenshots/search.jpg)
+
+**Live results, scored by opportunity**
+
+![Live results, scored by opportunity](docs/screenshots/results.jpg)
+
+**Lead pipeline**
+
+![Lead pipeline](docs/screenshots/pipeline.jpg)
+
+**Dashboard**
+
+![Dashboard](docs/screenshots/dashboard.jpg)
+
 ## Run
 
 ```bash
